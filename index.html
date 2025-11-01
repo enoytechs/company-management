@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Almix Packaging Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-5px); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
+        .sidebar { transition: transform 0.3s ease; }
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(0); position: fixed; z-index: 50; }
+            .sidebar.mobile-hidden { transform: translateX(-100%); }
+            .content-wrapper { margin-left: 0 !important; }
+        }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .status-badge { padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-designing { background: #dbeafe; color: #1e40af; }
+        .status-production { background: #fde68a; color: #92400e; }
+        .status-ready { background: #d1fae5; color: #065f46; }
+        .status-completed { background: #e0e7ff; color: #3730a3; }
+        .print-only { display: none; }
+        @media print {
+            body * { visibility: hidden; }
+            .print-container, .print-container * { visibility: visible; }
+            .print-container { position: absolute; left: 0; top: 0; width: 100%; }
+            .print-only { display: block; }
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Page -->
+    <div id="loginPage" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 fade-in">
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-2xl mx-auto mb-4 flex items-center justify-center">
+                    <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
+                </div>
+                <h1 class="text-3xl font-bold text-gray-800">Almix Packaging</h1>
+                <p class="text-gray-500 mt-2">Management System</p>
+            </div>
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Select Role</label>
+                    <select id="roleSelect" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                        <option value="owner">Owner</option>
+                        <option value="order_manager">Order Manager</option>
+                        <option value="designer">Designer</option>
+                        <option value="production_manager">Production Manager</option>
+                        <option value="accountant">Accountant</option>
+                        <option value="employee">Employee</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                    <input type="email" placeholder="your@email.com" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                    <input type="password" placeholder="••••••••" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none">
+                </div>
+                <button type="submit" class="w-full bg-gradient-to-r from-purple-500 to-indigo-600 text-white py-3 rounded-xl font-semibold hover:shadow-lg transition duration-300">
+                    Login
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="mainApp" class="hidden min-h-screen bg-gray-50">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar fixed left-0 top-0 h-full w-64 bg-white shadow-lg z-50 mobile-hidden md:translate-x-0">
+            <div class="p-6 border-b border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <div class="w-12 h-12 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                        <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-gray-800">Almix</h2>
+                        <p class="text-xs text-gray-500">Packaging</p>
+                    </div>
+                </div>
+            </div>
+            <nav class="p-4">
+                <a href="#" onclick="showPage('dashboard')" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-purple-50 hover:text-purple-600 transition mb-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" onclick="showPage('jobsList')" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-purple-50 hover:text-purple-600 transition mb-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                    <span>Job Orders</span>
+                </a>
+                <a href="#" onclick="showPage('createJob')" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-purple-50 hover:text-purple-600 transition mb-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Create Job</span>
+                </a>
+                <a href="#" onclick="showPage('users')" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-purple-50 hover:text-purple-600 transition mb-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <span>Users</span>
+                </a>
+                <a href="#" onclick="showPage('reports')" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-purple-50 hover:text-purple-600 transition mb-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    <span>Reports</span>
+                </a>
+                <a href="#" onclick="showPage('settings')" class="nav-item flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-700 hover:bg-purple-50 hover:text-purple-600 transition mb-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span>Settings</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="ml-64 min-h-screen">
+            <!-- Top Bar -->
+            <header class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
+                <div class="flex items-center justify-between px-6 py-4">
+                    <button onclick="toggleSidebar()" class="md:hidden text-gray-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </button>
+                    <h1 id="pageTitle" class="text-2xl font-bold text-gray-800">Dashboard</h1>
+                    <div class="flex items-center space-x-4">
+                        <button class="relative text-gray-600 hover:text-purple-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                            </svg>
+                            <span class="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full"></span>
+                        </button>
+                        <div class="flex items-center space-x-3">
+                            <div class="text-right">
+                                <p class="text-sm font-semibold text-gray-800" id="userName">Admin User</p>
+                                <p class="text-xs text-gray-500" id="userRole">Owner</p>
+                            </div>
+                            <div class="w-10 h-10 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-full flex items-center justify-center text-white font-semibold">
+                                AU
+                            </div>
+                        </div>
+                        <button onclick="handleLogout()" class="text-gray-600 hover:text-red-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Page -->
+            <div id="dashboard" class="page-content p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+                    <div class="bg-white rounded-2xl shadow-sm p-6 card-hover border border-gray-100">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-500 text-sm mb-1">Total Jobs</p>
+                                <h3 class="text-3xl font-bold text-gray-800">45</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                                <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-sm p-6 card-hover border border-gray-100">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-500 text-sm mb-1">Pending</p>
+                                <h3 class="text-3xl font-bold text-yellow-600">8</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center">
+                                <svg class="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-sm p-6 card-hover border border-gray-100">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-500 text-sm mb-1">In Progress</p>
+                                <h3 class="text-3xl font-bold text-blue-600">15</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                                <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-sm p-6 card-hover border border-gray-100">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-500 text-sm mb-1">Ready</p>
+                                <h3 class="text-3xl font-bold text-green-600">12</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
+                                <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-sm p-6 card-hover border border-gray-100">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-500 text-sm mb-1">Completed</p>
+                                <h3 class="text-3xl font-bold text-indigo-600">10</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center">
+                                <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4">Jobs in Progress</h3>
+                        <div id="pendingJobsProgress" class="space-y-4">
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4">Recent Activity</h3>
+                        <div class="space-y-4">
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                                <div>
+                                    <p class="text-sm text-gray-800 font-medium">Job #ALM-2024-045 completed</p>
+                                    <p class="text-xs text-gray-500">2 hours ago</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                                <div>
+                                    <p class="text-sm text-gray-800 font-medium">New job created by John Doe</p>
+                                    <p class="text-xs text-gray-500">4 hours ago</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-yellow-500 rounded-full mt-2"></div>
+                                <div>
+                                    <p class="text-sm text-gray-800 font-medium">Job #ALM-2024-042 assigned to designer</p>
+                                    <p class="text-xs text-gray-500">6 hours ago</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-purple-500 rounded-full mt-2"></div>
+                                <div>
+                                    <p class="text-sm text-gray-800 font-medium">Production started for Job #ALM-2024-038</p>
+                                    <p class="text-xs text-gray-500">1 day ago</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">Upcoming Deliveries</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="border-b border-gray-200">
+                                    <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600">Job ID</th>
+                                    <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600">Client</th>
+                                    <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600">Product</th>
+                                    <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600">Delivery Date</th>
+                                    <th class="text-left py-3 px-4 text-sm font-semibold text-gray-600">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="upcomingDeliveries">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Jobs List Page -->
+            <div id="jobsList" class="page-content hidden p-6">
+                <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 border border-gray-100">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+                        <div class="flex-1 max-w-md">
+                            <input type="text" id="jobSearch" onkeyup="filterJobs()" placeholder="Search jobs..." class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                        </div>
+                        <div class="flex space-x-3">
+                            <select id="statusFilter" onchange="filterJobs()" class="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                <option value="">All Status</option>
+                                <option value="pending">Pending</option>
+                                <option value="designing">Designing</option>
+                                <option value="production">Production</option>
+                                <option value="ready">Ready</option>
+                                <option value="completed">Completed</option>
+                            </select>
+                            <button onclick="filterJobs()" class="px-6 py-2 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg transition">
+                                Filter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50">
+                                <tr class="border-b border-gray-200">
+                                    <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Job ID</th>
+                                    <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Client</th>
+                                    <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Product</th>
+                                    <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Quantity</th>
+                                    <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Status</th>
+                                    <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Assigned To</th>
+                                    <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Delivery</th>
+                                    <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="jobsTableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Create Job Page -->
+            <div id="createJob" class="page-content hidden p-6">
+                <div class="max-w-5xl mx-auto">
+                    <div class="bg-white rounded-2xl shadow-sm p-8 border border-gray-100">
+                        <form onsubmit="handleCreateJob(event)">
+                            <!-- Client & Order Details -->
+                            <div class="mb-8">
+                                <div class="flex items-center justify-between mb-4 cursor-pointer" onclick="toggleSection('clientDetails')">
+                                    <h3 class="text-lg font-bold text-gray-800">Client & Order Details</h3>
+                                    <svg class="w-5 h-5 text-gray-600 transform transition" id="clientDetailsIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </div>
+                                <div id="clientDetails" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Client Name *</label>
+                                        <input type="text" required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Phone Number *</label>
+                                        <input type="tel" required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                        <input type="email" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Order Date *</label>
+                                        <input type="date" required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Sales Representative</label>
+                                        <input type="text" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Priority</label>
+                                        <select class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                            <option>Normal</option>
+                                            <option>High</option>
+                                            <option>Urgent</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Product Info -->
+                            <div class="mb-8">
+                                <div class="flex items-center justify-between mb-4 cursor-pointer" onclick="toggleSection('productInfo')">
+                                    <h3 class="text-lg font-bold text-gray-800">Product Information</h3>
+                                    <svg class="w-5 h-5 text-gray-600 transform transition" id="productInfoIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </div>
+                                <div id="productInfo" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Product Type *</label>
+                                        <select required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                            <option>Box</option>
+                                            <option>Bag</option>
+                                            <option>Sleeve</option>
+                                            <option>Label</option>
+                                            <option>Sticker</option>
+                                            <option>Carton</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Model/Style</label>
+                                        <input type="text" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Dimensions (L x W x H)</label>
+                                        <input type="text" placeholder="e.g., 20 x 15 x 10 cm" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Quantity *</label>
+                                        <input type="number" required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Delivery Date *</label>
+                                        <input type="date" required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Material & Printing -->
+                            <div class="mb-8">
+                                <div class="flex items-center justify-between mb-4 cursor-pointer" onclick="toggleSection('materialInfo')">
+                                    <h3 class="text-lg font-bold text-gray-800">Material & Printing</h3>
+                                    <svg class="w-5 h-5 text-gray-600 transform transition" id="materialInfoIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </div>
+                                <div id="materialInfo" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Paper Type</label>
+                                        <select class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                            <option>Art Paper</option>
+                                            <option>Kraft Paper</option>
+                                            <option>Cardboard</option>
+                                            <option>Corrugated</option>
+                                            <option>Duplex Board</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">GSM (Weight)</label>
+                                        <input type="text" placeholder="e.g., 300 GSM" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Printing Options</label>
+                                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                            <label class="flex items-center space-x-2">
+                                                <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                                <span class="text-sm">Lamination</span>
+                                            </label>
+                                            <label class="flex items-center space-x-2">
+                                                <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                                <span class="text-sm">Foiling</span>
+                                            </label>
+                                            <label class="flex items-center space-x-2">
+                                                <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                                <span class="text-sm">UV Coating</span>
+                                            </label>
+                                            <label class="flex items-center space-x-2">
+                                                <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                                <span class="text-sm">Varnish</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Finishing & Special Features -->
+                            <div class="mb-8">
+                                <div class="flex items-center justify-between mb-4 cursor-pointer" onclick="toggleSection('finishingInfo')">
+                                    <h3 class="text-lg font-bold text-gray-800">Finishing & Special Features</h3>
+                                    <svg class="w-5 h-5 text-gray-600 transform transition" id="finishingInfoIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </div>
+                                <div id="finishingInfo" class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                    <label class="flex items-center space-x-2">
+                                        <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                        <span class="text-sm">Embossing</span>
+                                    </label>
+                                    <label class="flex items-center space-x-2">
+                                        <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                        <span class="text-sm">Die Cut</span>
+                                    </label>
+                                    <label class="flex items-center space-x-2">
+                                        <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                        <span class="text-sm">Magnet</span>
+                                    </label>
+                                    <label class="flex items-center space-x-2">
+                                        <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                        <span class="text-sm">Ribbon</span>
+                                    </label>
+                                    <label class="flex items-center space-x-2">
+                                        <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                        <span class="text-sm">Handle</span>
+                                    </label>
+                                    <label class="flex items-center space-x-2">
+                                        <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                        <span class="text-sm">Window</span>
+                                    </label>
+                                    <label class="flex items-center space-x-2">
+                                        <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                        <span class="text-sm">Spot UV</span>
+                                    </label>
+                                    <label class="flex items-center space-x-2">
+                                        <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                        <span class="text-sm">Perforation</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Assignment & Status -->
+                            <div class="mb-8">
+                                <div class="flex items-center justify-between mb-4 cursor-pointer" onclick="toggleSection('assignmentInfo')">
+                                    <h3 class="text-lg font-bold text-gray-800">Assignment & Status</h3>
+                                    <svg class="w-5 h-5 text-gray-600 transform transition" id="assignmentInfoIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </div>
+                                <div id="assignmentInfo" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Assign To</label>
+                                        <select class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                            <option>Select User</option>
+                                            <option>Sarah Designer</option>
+                                            <option>Mike Production</option>
+                                            <option>John Manager</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                                        <select class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                            <option>Pending</option>
+                                            <option>Designing</option>
+                                            <option>Production</option>
+                                            <option>Ready for Delivery</option>
+                                            <option>Completed</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Notes -->
+                            <div class="mb-8">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Notes / Special Instructions</label>
+                                <textarea rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none" placeholder="Add any special instructions or notes..."></textarea>
+                            </div>
+
+                            <!-- Submit Button -->
+                            <div class="flex justify-end space-x-4">
+                                <button type="button" onclick="showPage('jobsList')" class="px-6 py-3 border border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition">
+                                    Cancel
+                                </button>
+                                <button type="submit" class="px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg transition">
+                                    Save Job Order
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Users Page -->
+            <div id="users" class="page-content hidden p-6">
+                <div class="mb-6 flex justify-between items-center">
+                    <h2 class="text-2xl font-bold text-gray-800">User Management</h2>
+                    <button onclick="openUserModal()" class="px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg transition">
+                        Add User
+                    </button>
+                </div>
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr class="border-b border-gray-200">
+                                <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Name</th>
+                                <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Email</th>
+                                <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Role</th>
+                                <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Status</th>
+                                <th class="text-left py-4 px-6 text-sm font-semibold text-gray-600">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Reports Page -->
+            <div id="reports" class="page-content hidden p-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4">Jobs by Status</h3>
+                        <div style="height: 300px; position: relative;">
+                            <canvas id="reportsStatusChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4">Jobs by Month</h3>
+                        <div style="height: 300px; position: relative;">
+                            <canvas id="reportsMonthChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold text-gray-800">Designer Workload</h3>
+                        <button class="px-4 py-2 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg transition text-sm">
+                            Export PDF
+                        </button>
+                    </div>
+                    <div style="height: 300px; position: relative;">
+                        <canvas id="designerWorkloadChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Page -->
+            <div id="settings" class="page-content hidden p-6">
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white rounded-2xl shadow-sm p-8 border border-gray-100 mb-6">
+                        <h3 class="text-lg font-bold text-gray-800 mb-6">Company Information</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Company Name</label>
+                                <input type="text" value="Almix Packaging" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Contact Phone</label>
+                                <input type="tel" value="+971 50 123 4567" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                                <textarea rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">Dubai, United Arab Emirates</textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                <input type="email" value="info@almixpackaging.com" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Website</label>
+                                <input type="url" value="www.almixpackaging.com" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                            </div>
+                        </div>
+                        <button class="mt-6 px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg transition">
+                            Save Changes
+                        </button>
+                    </div>
+
+                    <div class="bg-white rounded-2xl shadow-sm p-8 border border-gray-100">
+                        <h3 class="text-lg font-bold text-gray-800 mb-6">System Settings</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Job ID Format</label>
+                                <input type="text" value="ALM-YYYY-###" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                                <p class="text-xs text-gray-500 mt-1">Use: ALM (prefix), YYYY (year), ### (number)</p>
+                            </div>
+                            <div>
+                                <label class="flex items-center space-x-3 cursor-pointer">
+                                    <input type="checkbox" class="rounded text-purple-600 focus:ring-purple-500">
+                                    <span class="text-sm text-gray-700">Enable email notifications</span>
+                                </label>
+                            </div>
+                            <div>
+                                <label class="flex items-center space-x-3 cursor-pointer">
+                                    <input type="checkbox" checked class="rounded text-purple-600 focus:ring-purple-500">
+                                    <span class="text-sm text-gray-700">Auto-assign jobs to available staff</span>
+                                </label>
+                            </div>
+                        </div>
+                        <button class="mt-6 px-6 py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg transition">
+                            Save Settings
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Job Details Modal -->
+    <div id="jobDetailsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white">
+                <h2 class="text-2xl font-bold text-gray-800">Job Details</h2>
+                <button onclick="closeJobDetailsModal()" class="text-gray-600 hover:text-gray-800">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="jobDetailsContent" class="p-6">
+            </div>
+        </div>
+    </div>
+
+    <!-- A4 Print Preview Modal -->
+    <div id="printModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white no-print">
+                <h2 class="text-2xl font-bold text-gray-800">Print Preview</h2>
+                <div class="flex space-x-3">
+                    <button onclick="window.print()" class="px-4 py-2 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg transition">
+                        Print
+                    </button>
+                    <button onclick="closePrintModal()" class="text-gray-600 hover:text-gray-800">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="printContent" class="print-container p-8" style="width: 210mm; min-height: 297mm; margin: 0 auto; background: white;">
+            </div>
+        </div>
+    </div>
+
+    <!-- User Modal -->
+    <div id="userModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full">
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800">Add User</h2>
+                <button onclick="closeUserModal()" class="text-gray-600 hover:text-gray-800">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <form onsubmit="handleAddUser(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+                        <input type="text" required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                        <input type="email" required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Role</label>
+                        <select required class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none">
+                            <option>Owner</option>
+                            <option>Order Manager</option>
+                            <option>Designer</option>
+                            <option>Production Manager</option>
+                            <option>Accountant</option>
+                            <option>Employee</option>
+                        </select>
+                    </div>
+                    <div class="flex justify-end space-x-3 pt-4">
+                        <button type="button" onclick="closeUserModal()" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition">
+                            Cancel
+                        </button>
+                        <button type="submit" class="px-6 py-2 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-xl font-semibold hover:shadow-lg transition">
+                            Add User
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script>
+        // Demo Data
+        const demoJobs = [
+            {id: 'ALM-2024-045', client: 'ABC Trading LLC', product: 'Luxury Box', quantity: 500, status: 'completed', assignedTo: 'Sarah Designer', delivery: '2024-11-05', priority: 'Normal'},
+            {id: 'ALM-2024-044', client: 'XYZ Corporation', product: 'Shopping Bag', quantity: 1000, status: 'ready', assignedTo: 'Mike Production', delivery: '2024-11-08', priority: 'High'},
+            {id: 'ALM-2024-043', client: 'Global Retail', product: 'Product Label', quantity: 2000, status: 'production', assignedTo: 'John Manager', delivery: '2024-11-10', priority: 'Urgent'},
+            {id: 'ALM-2024-042', client: 'Mega Store', product: 'Gift Box', quantity: 750, status: 'designing', assignedTo: 'Sarah Designer', delivery: '2024-11-12', priority: 'Normal'},
+            {id: 'ALM-2024-041', client: 'Premium Goods', product: 'Packaging Sleeve', quantity: 300, status: 'pending', assignedTo: 'Unassigned', delivery: '2024-11-15', priority: 'High'},
+            {id: 'ALM-2024-040', client: 'Elite Fashion', product: 'Branded Bag', quantity: 1500, status: 'production', assignedTo: 'Mike Production', delivery: '2024-11-07', priority: 'Urgent'},
+            {id: 'ALM-2024-039', client: 'Tech Solutions', product: 'Product Box', quantity: 600, status: 'ready', assignedTo: 'John Manager', delivery: '2024-11-06', priority: 'Normal'},
+            {id: 'ALM-2024-038', client: 'Food Mart', product: 'Food Packaging', quantity: 2500, status: 'completed', assignedTo: 'Mike Production', delivery: '2024-11-03', priority: 'High'},
+            {id: 'ALM-2024-037', client: 'Beauty World', product: 'Cosmetic Box', quantity: 400, status: 'designing', assignedTo: 'Sarah Designer', delivery: '2024-11-14', priority: 'Normal'},
+            {id: 'ALM-2024-036', client: 'Sports Hub', product: 'Display Carton', quantity: 800, status: 'pending', assignedTo: 'Unassigned', delivery: '2024-11-18', priority: 'Normal'}
+        ];
+
+        const demoUsers = [
+            {name: 'Admin User', email: 'admin@almix.com', role: 'Owner', status: 'Active'},
+            {name: 'Sarah Designer', email: 'sarah@almix.com', role: 'Designer', status: 'Active'},
+            {name: 'Mike Production', email: 'mike@almix.com', role: 'Production Manager', status: 'Active'},
+            {name: 'John Manager', email: 'john@almix.com', role: 'Order Manager', status: 'Active'},
+            {name: 'Emma Accountant', email: 'emma@almix.com', role: 'Accountant', status: 'Active'},
+            {name: 'David Worker', email: 'david@almix.com', role: 'Employee', status: 'Inactive'}
+        ];
+
+        // State
+        let currentUser = {name: 'Admin User', role: 'Owner'};
+        let currentPage = 'dashboard';
+        let charts = {}; // Store chart instances to prevent re-creation
+
+        // Login Handler
+        function handleLogin(e) {
+            e.preventDefault();
+            const role = document.getElementById('roleSelect').value;
+            currentUser.role = role.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+            document.getElementById('userName').textContent = currentUser.name;
+            document.getElementById('userRole').textContent = currentUser.role;
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            showPage('dashboard');
+        }
+
+        // Logout Handler
+        function handleLogout() {
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('loginPage').classList.remove('hidden');
+        }
+
+        // Toggle Sidebar for Mobile
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('mobile-hidden');
+        }
+
+        // Page Navigation
+        function showPage(page) {
+            document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+            document.getElementById(page).classList.remove('hidden');
+            currentPage = page;
+            
+            // Update nav items - FIXED: properly update active state
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('bg-purple-50', 'text-purple-600');
+            });
+            event?.target?.closest('.nav-item')?.classList.add('bg-purple-50', 'text-purple-600');
+            
+            // Close mobile sidebar when nav item clicked
+            if (window.innerWidth < 768) {
+                const sidebar = document.getElementById('sidebar');
+                sidebar.classList.add('mobile-hidden');
+            }
+            
+            // Update page title
+            const titles = {
+                dashboard: 'Dashboard',
+                jobsList: 'Job Orders',
+                createJob: 'Create Job Order',
+                users: 'User Management',
+                reports: 'Reports',
+                settings: 'Settings'
+            };
+            document.getElementById('pageTitle').textContent = titles[page];
+
+            // Initialize page data
+            if (page === 'dashboard') {
+                initDashboard();
+            } else if (page === 'jobsList') {
+                loadJobsList();
+            } else if (page === 'users') {
+                loadUsers();
+            } else if (page === 'reports') {
+                initReports();
+            }
+        }
+
+        // Toggle Section in Create Job
+        function toggleSection(sectionId) {
+            const section = document.getElementById(sectionId);
+            const icon = document.getElementById(sectionId + 'Icon');
+            section.classList.toggle('hidden');
+            icon.classList.toggle('rotate-180');
+        }
+
+        // Initialize Dashboard
+        function initDashboard() {
+            // Load upcoming deliveries
+            const tbody = document.getElementById('upcomingDeliveries');
+            tbody.innerHTML = '';
+            const upcomingJobs = demoJobs.filter(j => j.status === 'ready' || j.status === 'production').slice(0, 5);
+            
+            if (upcomingJobs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-gray-500">No upcoming deliveries</td></tr>';
+            } else {
+                upcomingJobs.forEach(job => {
+                    tbody.innerHTML += `
+                        <tr class="border-b border-gray-100 hover:bg-gray-50">
+                            <td class="py-3 px-4 text-sm">${job.id}</td>
+                            <td class="py-3 px-4 text-sm">${job.client}</td>
+                            <td class="py-3 px-4 text-sm">${job.product}</td>
+                            <td class="py-3 px-4 text-sm">${formatDate(job.delivery)}</td>
+                            <td class="py-3 px-4"><span class="status-badge status-${job.status}">${job.status.charAt(0).toUpperCase() + job.status.slice(1)}</span></td>
+                        </tr>
+                    `;
+                });
+            }
+
+            // Load pending/in-progress jobs with progress bars
+            const progressContainer = document.getElementById('pendingJobsProgress');
+            progressContainer.innerHTML = '';
+            const activeJobs = demoJobs.filter(j => j.status === 'pending' || j.status === 'designing' || j.status === 'production').slice(0, 5);
+            
+            if (activeJobs.length === 0) {
+                progressContainer.innerHTML = '<p class="text-center text-gray-500 py-4">No jobs in progress</p>';
+            } else {
+                activeJobs.forEach(job => {
+                    const progress = job.status === 'pending' ? 20 : job.status === 'designing' ? 40 : job.status === 'production' ? 60 : 80;
+                    progressContainer.innerHTML += `
+                        <div class="border-b border-gray-100 pb-3">
+                            <div class="flex justify-between items-center mb-2">
+                                <div>
+                                    <p class="text-sm font-semibold text-gray-800">${job.id}</p>
+                                    <p class="text-xs text-gray-500">${job.client} - ${job.product}</p>
+                                </div>
+                                <span class="status-badge status-${job.status}">${job.status.charAt(0).toUpperCase() + job.status.slice(1)}</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="bg-gradient-to-r from-purple-500 to-indigo-600 h-2 rounded-full transition-all duration-500" style="width: ${progress}%"></div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        // Format date helper
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+
+        // Load Jobs List
+        let filteredJobs = [...demoJobs]; // Store filtered jobs
+
+        function loadJobsList() {
+            const tbody = document.getElementById('jobsTableBody');
+            tbody.innerHTML = '';
+            
+            if (filteredJobs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-gray-500">No jobs found</td></tr>';
+                return;
+            }
+            
+            filteredJobs.forEach((job, idx) => {
+                const originalIdx = demoJobs.findIndex(j => j.id === job.id);
+                tbody.innerHTML += `
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="py-4 px-6 text-sm font-semibold">${job.id}</td>
+                        <td class="py-4 px-6 text-sm">${job.client}</td>
+                        <td class="py-4 px-6 text-sm">${job.product}</td>
+                        <td class="py-4 px-6 text-sm">${job.quantity}</td>
+                        <td class="py-4 px-6"><span class="status-badge status-${job.status}">${job.status.charAt(0).toUpperCase() + job.status.slice(1)}</span></td>
+                        <td class="py-4 px-6 text-sm">${job.assignedTo}</td>
+                        <td class="py-4 px-6 text-sm">${formatDate(job.delivery)}</td>
+                        <td class="py-4 px-6">
+                            <div class="flex space-x-2">
+                                <button onclick="viewJobDetails(${originalIdx})" class="text-purple-600 hover:text-purple-800" title="View Details" aria-label="View job details">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </button>
+                                <button onclick="openPrintPreview(${originalIdx})" class="text-green-600 hover:text-green-800" title="Print" aria-label="Print job order">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Filter Jobs - FIXED: Add search and filter functionality
+        function filterJobs() {
+            const searchTerm = document.getElementById('jobSearch')?.value.toLowerCase() || '';
+            const statusFilter = document.getElementById('statusFilter')?.value || '';
+            
+            filteredJobs = demoJobs.filter(job => {
+                const matchesSearch = !searchTerm || 
+                    job.id.toLowerCase().includes(searchTerm) ||
+                    job.client.toLowerCase().includes(searchTerm) ||
+                    job.product.toLowerCase().includes(searchTerm);
+                    
+                const matchesStatus = !statusFilter || job.status === statusFilter;
+                
+                return matchesSearch && matchesStatus;
+            });
+            
+            loadJobsList();
+        }
+
+        // View Job Details
+        function viewJobDetails(idx) {
+            const job = demoJobs[idx];
+            const content = document.getElementById('jobDetailsContent');
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <!-- Progress Bar -->
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-700 mb-3">Job Progress</h3>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs ${job.status === 'pending' || job.status === 'designing' || job.status === 'production' || job.status === 'ready' || job.status === 'completed' ? 'text-purple-600 font-semibold' : 'text-gray-400'}">Pending</span>
+                            <span class="text-xs ${job.status === 'designing' || job.status === 'production' || job.status === 'ready' || job.status === 'completed' ? 'text-purple-600 font-semibold' : 'text-gray-400'}">Designing</span>
+                            <span class="text-xs ${job.status === 'production' || job.status === 'ready' || job.status === 'completed' ? 'text-purple-600 font-semibold' : 'text-gray-400'}">Production</span>
+                            <span class="text-xs ${job.status === 'ready' || job.status === 'completed' ? 'text-purple-600 font-semibold' : 'text-gray-400'}">Ready</span>
+                            <span class="text-xs ${job.status === 'completed' ? 'text-purple-600 font-semibold' : 'text-gray-400'}">Completed</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="bg-gradient-to-r from-purple-500 to-indigo-600 h-2 rounded-full" style="width: ${job.status === 'pending' ? '20%' : job.status === 'designing' ? '40%' : job.status === 'production' ? '60%' : job.status === 'ready' ? '80%' : '100%'}"></div>
+                        </div>
+                    </div>
+
+                    <!-- Job Info Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <h4 class="font-semibold text-gray-800 mb-3">Client Information</h4>
+                            <div class="space-y-2 text-sm">
+                                <p><span class="text-gray-600">Name:</span> <span class="font-medium">${job.client}</span></p>
+                                <p><span class="text-gray-600">Job ID:</span> <span class="font-medium">${job.id}</span></p>
+                                <p><span class="text-gray-600">Priority:</span> <span class="font-medium">${job.priority}</span></p>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <h4 class="font-semibold text-gray-800 mb-3">Product Details</h4>
+                            <div class="space-y-2 text-sm">
+                                <p><span class="text-gray-600">Product:</span> <span class="font-medium">${job.product}</span></p>
+                                <p><span class="text-gray-600">Quantity:</span> <span class="font-medium">${job.quantity} units</span></p>
+                                <p><span class="text-gray-600">Delivery:</span> <span class="font-medium">${job.delivery}</span></p>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <h4 class="font-semibold text-gray-800 mb-3">Assignment</h4>
+                            <div class="space-y-2 text-sm">
+                                <p><span class="text-gray-600">Assigned To:</span> <span class="font-medium">${job.assignedTo}</span></p>
+                                <p><span class="text-gray-600">Status:</span> <span class="status-badge status-${job.status}">${job.status.charAt(0).toUpperCase() + job.status.slice(1)}</span></p>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <h4 class="font-semibold text-gray-800 mb-3">Material & Printing</h4>
+                            <div class="space-y-2 text-sm">
+                                <p><span class="text-gray-600">Paper:</span> <span class="font-medium">Art Paper 300 GSM</span></p>
+                                <p><span class="text-gray-600">Features:</span> <span class="font-medium">Lamination, UV Coating</span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Timeline -->
+                    <div class="bg-gray-50 rounded-xl p-4">
+                        <h4 class="font-semibold text-gray-800 mb-4">Activity Timeline</h4>
+                        <div class="space-y-3">
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-purple-500 rounded-full mt-2"></div>
+                                <div>
+                                    <p class="text-sm font-medium text-gray-800">Job created</p>
+                                    <p class="text-xs text-gray-500">Oct 25, 2024 - 10:30 AM</p>
+                                </div>
+                            </div>
+                            ${job.status !== 'pending' ? `
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                                <div>
+                                    <p class="text-sm font-medium text-gray-800">Assigned to ${job.assignedTo}</p>
+                                    <p class="text-xs text-gray-500">Oct 26, 2024 - 09:15 AM</p>
+                                </div>
+                            </div>` : ''}
+                            ${job.status === 'production' || job.status === 'ready' || job.status === 'completed' ? `
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-yellow-500 rounded-full mt-2"></div>
+                                <div>
+                                    <p class="text-sm font-medium text-gray-800">Production started</p>
+                                    <p class="text-xs text-gray-500">Oct 28, 2024 - 08:00 AM</p>
+                                </div>
+                            </div>` : ''}
+                            ${job.status === 'completed' ? `
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                                <div>
+                                    <p class="text-sm font-medium text-gray-800">Job completed</p>
+                                    <p class="text-xs text-gray-500">Oct 30, 2024 - 05:00 PM</p>
+                                </div>
+                            </div>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('jobDetailsModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden'; // Prevent background scroll
+        }
+
+        function closeJobDetailsModal() {
+            document.getElementById('jobDetailsModal').classList.add('hidden');
+            document.body.style.overflow = ''; // Restore scroll
+        }
+
+        // Close modal with ESC key - FIXED: Added keyboard support
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeJobDetailsModal();
+                closePrintModal();
+                closeUserModal();
+            }
+        });
+
+        // Print Preview
+        function openPrintPreview(idx) {
+            const job = demoJobs[idx];
+            const content = document.getElementById('printContent');
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <!-- Header -->
+                    <div class="flex justify-between items-start border-b-2 border-gray-800 pb-4">
+                        <div>
+                            <div class="flex items-center space-x-3 mb-2">
+                                <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                                    <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h1 class="text-2xl font-bold text-gray-800">Almix Packaging</h1>
+                                    <p class="text-sm text-gray-600">Management System</p>
+                                </div>
+                            </div>
+                            <p class="text-xs text-gray-600">Dubai, United Arab Emirates</p>
+                            <p class="text-xs text-gray-600">+971 50 123 4567 | info@almixpackaging.com</p>
+                        </div>
+                        <div class="text-right">
+                            <h2 class="text-xl font-bold text-purple-600">JOB ORDER</h2>
+                            <p class="text-lg font-semibold text-gray-800">${job.id}</p>
+                            <p class="text-xs text-gray-600">Date: ${new Date().toLocaleDateString()}</p>
+                        </div>
+                    </div>
+
+                    <!-- Client & Order Info -->
+                    <div class="grid grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="text-sm font-bold text-gray-800 mb-2 border-b border-gray-300 pb-1">CLIENT INFORMATION</h3>
+                            <div class="space-y-1 text-sm">
+                                <p><span class="font-semibold">Client Name:</span> ${job.client}</p>
+                                <p><span class="font-semibold">Phone:</span> +971 50 XXX XXXX</p>
+                                <p><span class="font-semibold">Email:</span> client@example.com</p>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-gray-800 mb-2 border-b border-gray-300 pb-1">ORDER DETAILS</h3>
+                            <div class="space-y-1 text-sm">
+                                <p><span class="font-semibold">Order Date:</span> ${new Date().toLocaleDateString()}</p>
+                                <p><span class="font-semibold">Delivery Date:</span> ${job.delivery}</p>
+                                <p><span class="font-semibold">Priority:</span> ${job.priority}</p>
+                                <p><span class="font-semibold">Status:</span> ${job.status.charAt(0).toUpperCase() + job.status.slice(1)}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Product Details -->
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800 mb-2 border-b border-gray-300 pb-1">PRODUCT SPECIFICATIONS</h3>
+                        <div class="grid grid-cols-2 gap-4 text-sm">
+                            <p><span class="font-semibold">Product Type:</span> ${job.product}</p>
+                            <p><span class="font-semibold">Quantity:</span> ${job.quantity} units</p>
+                            <p><span class="font-semibold">Dimensions:</span> 20 x 15 x 10 cm</p>
+                            <p><span class="font-semibold">Model:</span> Custom</p>
+                        </div>
+                    </div>
+
+                    <!-- Material & Printing -->
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800 mb-2 border-b border-gray-300 pb-1">MATERIAL & PRINTING</h3>
+                        <div class="grid grid-cols-2 gap-4 text-sm">
+                            <p><span class="font-semibold">Paper Type:</span> Art Paper</p>
+                            <p><span class="font-semibold">GSM:</span> 300 GSM</p>
+                            <p><span class="font-semibold">Lamination:</span> Yes</p>
+                            <p><span class="font-semibold">UV Coating:</span> Yes</p>
+                            <p><span class="font-semibold">Foiling:</span> No</p>
+                            <p><span class="font-semibold">Embossing:</span> No</p>
+                        </div>
+                    </div>
+
+                    <!-- Finishing -->
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800 mb-2 border-b border-gray-300 pb-1">FINISHING & SPECIAL FEATURES</h3>
+                        <p class="text-sm">Die Cut, Ribbon Handle</p>
+                    </div>
+
+                    <!-- Assignment -->
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800 mb-2 border-b border-gray-300 pb-1">WORK ASSIGNMENT</h3>
+                        <p class="text-sm"><span class="font-semibold">Assigned To:</span> ${job.assignedTo}</p>
+                    </div>
+
+                    <!-- Notes -->
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-800 mb-2 border-b border-gray-300 pb-1">SPECIAL INSTRUCTIONS / NOTES</h3>
+                        <p class="text-sm text-gray-600">Handle with care. Premium quality finish required.</p>
+                    </div>
+
+                    <!-- Signatures -->
+                    <div class="grid grid-cols-3 gap-6 pt-8">
+                        <div class="text-center">
+                            <div class="border-t-2 border-gray-800 pt-2 mt-12">
+                                <p class="text-xs font-semibold">Prepared By</p>
+                            </div>
+                        </div>
+                        <div class="text-center">
+                            <div class="border-t-2 border-gray-800 pt-2 mt-12">
+                                <p class="text-xs font-semibold">Approved By</p>
+                            </div>
+                        </div>
+                        <div class="text-center">
+                            <div class="border-t-2 border-gray-800 pt-2 mt-12">
+                                <p class="text-xs font-semibold">Client Signature</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="text-center text-xs text-gray-500 pt-6 border-t border-gray-300">
+                        <p>Generated by Almix Packaging Management System | www.almixpackaging.com</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById('printModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden'; // Prevent background scroll
+        }
+
+        function closePrintModal() {
+            document.getElementById('printModal').classList.add('hidden');
+            document.body.style.overflow = ''; // Restore scroll
+        }
+
+        // Load Users
+        function loadUsers() {
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = '';
+            demoUsers.forEach((user, idx) => {
+                tbody.innerHTML += `
+                    <tr class="border-b border-gray-100 hover:bg-gray-50">
+                        <td class="py-4 px-6 text-sm font-medium">${user.name}</td>
+                        <td class="py-4 px-6 text-sm">${user.email}</td>
+                        <td class="py-4 px-6 text-sm">${user.role}</td>
+                        <td class="py-4 px-6">
+                            <span class="status-badge ${user.status === 'Active' ? 'status-ready' : 'bg-gray-200 text-gray-700'}">${user.status}</span>
+                        </td>
+                        <td class="py-4 px-6">
+                            <button class="text-purple-600 hover:text-purple-800 text-sm font-medium">Edit</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // User Modal
+        function openUserModal() {
+            document.getElementById('userModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden'; // Prevent background scroll
+        }
+
+        function closeUserModal() {
+            document.getElementById('userModal').classList.add('hidden');
+            document.body.style.overflow = ''; // Restore scroll
+            // Reset form - FIXED: Clear form fields
+            document.querySelector('#userModal form').reset();
+        }
+
+        function handleAddUser(e) {
+            e.preventDefault();
+            showToast('User added successfully!', 'success');
+            closeUserModal();
+        }
+
+        // Toast notification - FIXED: Replace alert with toast
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 z-[100] px-6 py-3 rounded-xl shadow-lg text-white font-semibold transition-all transform translate-x-0 ${type === 'success' ? 'bg-green-500' : 'bg-red-500'}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.transform = 'translateX(400px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Initialize Reports
+        function initReports() {
+            // Status Chart - FIXED: Prevent re-creation and height issue
+            const ctx1 = document.getElementById('reportsStatusChart');
+            if (ctx1) {
+                if (charts.reportsStatusChart) {
+                    charts.reportsStatusChart.data.datasets[0].data = [8, 5, 10, 12, 10];
+                    charts.reportsStatusChart.update();
+                } else {
+                    charts.reportsStatusChart = new Chart(ctx1, {
+                        type: 'pie',
+                        data: {
+                            labels: ['Pending', 'Designing', 'Production', 'Ready', 'Completed'],
+                            datasets: [{
+                                data: [8, 5, 10, 12, 10],
+                                backgroundColor: ['#fbbf24', '#60a5fa', '#fb923c', '#34d399', '#a78bfa']
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: true,
+                            plugins: {
+                                legend: {
+                                    position: 'right'
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Month Chart - FIXED: Prevent re-creation and height issue
+            const ctx2 = document.getElementById('reportsMonthChart');
+            if (ctx2) {
+                if (charts.reportsMonthChart) {
+                    charts.reportsMonthChart.data.datasets[0].data = [12, 19, 15, 17, 22, 18, 25, 20, 23, 28];
+                    charts.reportsMonthChart.update();
+                } else {
+                    charts.reportsMonthChart = new Chart(ctx2, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'],
+                            datasets: [{
+                                label: 'Jobs',
+                                data: [12, 19, 15, 17, 22, 18, 25, 20, 23, 28],
+                                backgroundColor: '#8b5cf6'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: true,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Designer Workload - FIXED: Prevent re-creation and height issue
+            const ctx3 = document.getElementById('designerWorkloadChart');
+            if (ctx3) {
+                if (charts.designerWorkloadChart) {
+                    charts.designerWorkloadChart.data.datasets[0].data = [15, 12, 8, 5];
+                    charts.designerWorkloadChart.update();
+                } else {
+                    charts.designerWorkloadChart = new Chart(ctx3, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Sarah Designer', 'Mike Production', 'John Manager', 'Emma Accountant'],
+                            datasets: [{
+                                label: 'Active Jobs',
+                                data: [15, 12, 8, 5],
+                                backgroundColor: '#667eea'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: true,
+                            indexAxis: 'y',
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        // Create Job Handler
+        function handleCreateJob(e) {
+            e.preventDefault();
+            showToast('Job created successfully!', 'success');
+            showPage('jobsList');
+        }
+
+        // Set today's date as default - FIXED: Add default dates
+        function setDefaultDates() {
+            const today = new Date().toISOString().split('T')[0];
+            const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+            
+            const orderDateInput = document.querySelector('#createJob input[type="date"]');
+            const deliveryDateInput = document.querySelectorAll('#createJob input[type="date"]')[1];
+            
+            if (orderDateInput) orderDateInput.value = today;
+            if (deliveryDateInput) deliveryDateInput.value = nextWeek;
+        }
+
+        // Initialize on load
+        window.onload = function() {
+            // Set default active nav
+            document.querySelectorAll('.nav-item')[0].classList.add('bg-purple-50', 'text-purple-600');
+            
+            // Set default dates when creating job
+            setTimeout(() => {
+                if (document.getElementById('createJob')) {
+                    setDefaultDates();
+                }
+            }, 100);
+            
+            // Initialize filtered jobs
+            filteredJobs = [...demoJobs];
+        };
+    </script>
+</body>
+</html>
